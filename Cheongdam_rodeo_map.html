@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>청담동 부동산 현황 — KORAMCO</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:"맑은 고딕","Malgun Gothic",sans-serif;color:#1a1a2e}
+
+.hdr{background:#B41200;color:#fff;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.hdr-t{font-size:14px;font-weight:700}.hdr-s{font-size:9px;opacity:.75;margin-top:1px}
+.hdr-r{font-size:8px;opacity:.8;text-align:right;line-height:1.6}
+
+.bar{background:#1C2E4A;padding:5px 10px;display:flex;align-items:center;gap:6px;flex-shrink:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.bar::-webkit-scrollbar{display:none}
+.bl{color:#8a9bb0;font-size:10px;flex-shrink:0}
+.fb{padding:3px 9px;border-radius:20px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#fff;font-size:10px;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap}
+.fb:hover{background:rgba(255,255,255,.1)}.fb.on{font-weight:600;border-color:transparent}
+.fb[data-t=all].on{background:#4a5568}.fb[data-t=corp].on{background:#1A69C4}
+.fb[data-t=individual].on{background:#E84C14}.fb[data-t=multi].on{background:#C07800}
+.fb[data-t=unknown].on{background:#888}
+
+/* 데스크탑: 3단 레이아웃 */
+.main{display:flex;height:calc(100vh - 72px)}
+#map{flex:1;z-index:1;min-width:0}
+
+/* 목록 패널 */
+.lp{width:240px;background:#fff;border-right:1px solid #e0e4ea;display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.lh{padding:7px 11px;border-bottom:1px solid #eee;font-size:10px;color:#999;flex-shrink:0}
+.lh b{color:#1a1a2e;font-size:11px}
+.ls{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.li{padding:6px 10px;border-bottom:.5px solid #f5f5f5;cursor:pointer;display:flex;gap:6px;align-items:center}
+.li:hover,.li:active{background:#f8f9fb}.li.on{background:#EEF4FC}
+.lpin{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;color:#fff;flex-shrink:0}
+.linfo{flex:1;min-width:0}
+.lj{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lo{font-size:10px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm{font-size:10px;color:#B41200;font-weight:600;flex-shrink:0}
+
+/* 상세 패널 */
+.rp{width:260px;background:#fff;border-left:1px solid #e0e4ea;display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.pe{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ccc;font-size:12px;gap:6px;text-align:center;padding:20px;line-height:1.7}
+.pe-i{font-size:28px;opacity:.5}
+.pd{flex:1;overflow-y:auto;display:none;-webkit-overflow-scrolling:touch}
+.pd.on{display:block}
+.ph{padding:12px 15px 10px;border-bottom:1px solid #eee}
+.pno{font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;color:#fff;display:inline-block;margin-bottom:5px}
+.pj{font-size:13px;font-weight:600}.po{font-size:12px;color:#555;margin-top:2px;line-height:1.4}
+.ps{padding:9px 15px;border-bottom:1px solid #f2f2f2}
+.pst{font-size:9px;font-weight:600;color:#bbb;letter-spacing:.8px;margin-bottom:6px;text-transform:uppercase}
+.pr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.pl2{font-size:11px;color:#aaa}.pv{font-size:11px;color:#1a1a2e;font-weight:500;text-align:right;max-width:140px;word-break:keep-all}
+.hi{font-size:12px;color:#B41200;font-weight:700}
+.bg{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:500}
+.bc{background:#E6F1FB;color:#185FA5}.bi{background:#FEF0EA;color:#C03A10}
+.bm{background:#FDF4E0;color:#8A5200}.bu{background:#f0f0f0;color:#777}
+
+/* 범례 */
+.leg{position:absolute;bottom:10px;left:10px;background:rgba(255,255,255,.93);border-radius:7px;padding:5px 10px;display:flex;gap:10px;font-size:10px;border:1px solid rgba(0,0,0,.1);z-index:100;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.li2{display:flex;align-items:center;gap:4px;color:#333}
+.ld{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8)}
+
+/* 모바일 바텀시트 */
+.bottom-sheet{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.15);z-index:1000;transform:translateY(100%);transition:transform .3s ease;max-height:55vh;flex-direction:column}
+.bottom-sheet.open{transform:translateY(0)}
+.bs-handle{width:36px;height:4px;background:#ddd;border-radius:2px;margin:10px auto 6px}
+.bs-content{flex:1;overflow-y:auto;padding:0 0 20px;-webkit-overflow-scrolling:touch}
+.bs-close{position:absolute;top:10px;right:14px;font-size:18px;color:#bbb;cursor:pointer;background:none;border:none;padding:4px}
+
+/* 모바일 목록 토글 버튼 */
+.list-toggle{display:none;position:fixed;bottom:20px;right:16px;background:#1C2E4A;color:#fff;border:none;border-radius:24px;padding:10px 16px;font-size:12px;font-weight:600;cursor:pointer;z-index:999;box-shadow:0 3px 12px rgba(0,0,0,.3);font-family:inherit}
+
+/* 모바일 레이아웃 */
+@media(max-width:768px){
+  .hdr-r{display:none}
+  .lp,.rp{display:none}
+  .main{height:calc(100vh - 64px)}
+  #map{width:100%}
+  .list-toggle{display:flex;align-items:center;gap:6px}
+  .bottom-sheet{display:flex}
+}
+
+.ls::-webkit-scrollbar,.pd::-webkit-scrollbar{width:3px}
+.ls::-webkit-scrollbar-thumb,.pd::-webkit-scrollbar-thumb{background:#e0e0e0;border-radius:2px}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div><div class="hdr-t">청담동 부동산 현황</div><div class="hdr-s">압구정로 일대 · 53필지</div></div>
+  <div class="hdr-r">KORAMCO<br>ASSET MANAGEMENT</div>
+</div>
+<div class="bar">
+  <span class="bl">유형</span>
+  <button class="fb on" data-t="all"        onclick="setF('all')">전체</button>
+  <button class="fb"    data-t="corp"       onclick="setF('corp')">법인</button>
+  <button class="fb"    data-t="individual" onclick="setF('individual')">개인</button>
+  <button class="fb"    data-t="multi"      onclick="setF('multi')">공동소유</button>
+  <button class="fb"    data-t="unknown"    onclick="setF('unknown')">미확인</button>
+</div>
+<div class="main">
+  <div class="lp">
+    <div class="lh">필지 목록 &nbsp;<b id="lc">53개</b></div>
+    <div class="ls" id="ls"></div>
+  </div>
+  <div id="map"></div>
+  <div class="rp">
+    <div class="pe" id="pe"><div class="pe-i">📍</div>핀 또는 목록을 클릭하면<br>상세 정보가 표시됩니다</div>
+    <div class="pd" id="pd"></div>
+  </div>
+</div>
+
+<!-- 모바일 목록 버튼 -->
+<button class="list-toggle" id="listToggle" onclick="openSheet('list')">☰ 목록 53개</button>
+
+<!-- 모바일 바텀시트 -->
+<div class="bottom-sheet" id="bottomSheet">
+  <div class="bs-handle"></div>
+  <button class="bs-close" onclick="closeSheet()">✕</button>
+  <div class="bs-content" id="bsContent"></div>
+</div>
+
+<script>
+const C={corp:"#1A69C4",individual:"#E84C14",multi:"#C07800",unknown:"#888888"};
+const BG={corp:"bc",individual:"bi",multi:"bm",unknown:"bu"};
+const TL={corp:"법인",individual:"개인",multi:"공동소유",unknown:"미확인"};
+const PINS=[{"no": 1, "jibun": "청담동 78", "owner": "장명희", "owner_type": "individual", "mortgage": "-", "land_pyeong": "122.66평", "floor_pyeong": "228.10평", "note": "집합건물(10호)", "lat": 37.52744335707989, "lon": 127.04082236153252}, {"no": 2, "jibun": "청담동 78-3", "owner": "서재철, 이정순", "owner_type": "multi", "mortgage": "76.6억원", "land_pyeong": "121.91평", "floor_pyeong": "376.95평", "note": "-", "lat": 37.52715541431826, "lon": 127.04094861895192}, {"no": 3, "jibun": "청담동 78-11", "owner": "고석창,오세정,오세욱", "owner_type": "multi", "mortgage": "81억원", "land_pyeong": "110.20평", "floor_pyeong": "252.63평", "note": "-", "lat": 37.52714173728916, "lon": 127.042069134361}, {"no": 4, "jibun": "청담동 78-12", "owner": "케이씨티", "owner_type": "individual", "mortgage": "69.2억원", "land_pyeong": "159.21평", "floor_pyeong": "429.20평", "note": "-", "lat": 37.527140991136925, "lon": 127.04187674157606}, {"no": 5, "jibun": "청담동 78-14", "owner": "지투지(수탁:신한자산신탁)", "owner_type": "corp", "mortgage": "-", "land_pyeong": "192.03평", "floor_pyeong": "1,004.92평", "note": "-", "lat": 37.52735467520033, "lon": 127.0411963833814}, {"no": 6, "jibun": "청담동 78-16", "owner": "서정근", "owner_type": "individual", "mortgage": "19억원", "land_pyeong": "-", "floor_pyeong": "187.16평", "note": "집합건물(7호)", "lat": 37.52741693299548, "lon": 127.04098096895588}, {"no": 7, "jibun": "청담동 78-18", "owner": "김영신, 한국본차이나", "owner_type": "multi", "mortgage": "98.4억원", "land_pyeong": "170.46평", "floor_pyeong": "550.47평", "note": "-", "lat": 37.52721213175044, "lon": 127.04162732147302}, {"no": 8, "jibun": "청담동 79-14", "owner": "주식회사헤라몬드", "owner_type": "corp", "mortgage": "720억원", "land_pyeong": "152.91평", "floor_pyeong": "690.83평", "note": "-", "lat": 37.52678685550964, "lon": 127.04353125321678}, {"no": 9, "jibun": "청담동 79-15", "owner": "이건희", "owner_type": "individual", "mortgage": "-", "land_pyeong": "146.35평", "floor_pyeong": "412.42평", "note": "350억원 (2008.12)", "lat": 37.52680413842255, "lon": 127.0433387514134}, {"no": 10, "jibun": "청담동 79-16", "owner": "주식회사신세계인터내셔날", "owner_type": "corp", "mortgage": "-", "land_pyeong": "128.14평", "floor_pyeong": "302.46평", "note": "-", "lat": 37.52682142102103, "lon": 127.04314624952444}, {"no": 11, "jibun": "청담동 79-17", "owner": "주식회사신세계인터내셔날", "owner_type": "corp", "mortgage": "-", "land_pyeong": "260.06평", "floor_pyeong": "912.33평", "note": "-", "lat": 37.526964758640936, "lon": 127.04291902607125}, {"no": 12, "jibun": "청담동 79-19", "owner": "주식회사라인에셋", "owner_type": "corp", "mortgage": "89억원", "land_pyeong": "139.15평", "floor_pyeong": "576.21평", "note": "-", "lat": 37.52701796243996, "lon": 127.0426923519864}, {"no": 13, "jibun": "청담동 80", "owner": "주식회사연두콩", "owner_type": "corp", "mortgage": "316억원", "land_pyeong": "106.24평", "floor_pyeong": "283.42평", "note": "-", "lat": 37.52672468046988, "lon": 127.04376929807874}, {"no": 14, "jibun": "청담동 80-2", "owner": "주식회사 위시(수탁:우리자산신탁)", "owner_type": "corp", "mortgage": "-", "land_pyeong": "108.08평", "floor_pyeong": "383.57평", "note": "-", "lat": 37.52667103756622, "lon": 127.04388279898322}, {"no": 15, "jibun": "청담동 80-4", "owner": "이상협, 이승협, 이정선", "owner_type": "multi", "mortgage": "128억원", "land_pyeong": "176.99평", "floor_pyeong": "913.16평", "note": "-", "lat": 37.5265996737239, "lon": 127.04407562946577}, {"no": 16, "jibun": "청담동 80-6", "owner": "백기준, 백경준, 한성원, 백승진", "owner_type": "multi", "mortgage": "10억원", "land_pyeong": "193.06평", "floor_pyeong": "474.94평", "note": "-", "lat": 37.52661857397303, "lon": 127.04430186269522}, {"no": 17, "jibun": "청담동 80-10,11", "owner": "주식회사베띠앙뜨", "owner_type": "corp", "mortgage": "36억원", "land_pyeong": "217.86평", "floor_pyeong": "1,095.70평", "note": "-", "lat": 37.5265296628352, "lon": 127.04461929073852}, {"no": 18, "jibun": "청담동 80-16", "owner": "이복헌, 이택래", "owner_type": "multi", "mortgage": "확인필요", "land_pyeong": "162.87평", "floor_pyeong": "556.16평", "note": "-", "lat": 37.526467441973566, "lon": 127.0448460167752}, {"no": 19, "jibun": "청담동 80-18", "owner": "허준, 허미애", "owner_type": "multi", "mortgage": "60억원", "land_pyeong": "-", "floor_pyeong": "1,293.68평", "note": "-", "lat": 37.52638732476628, "lon": 127.04510680325188}, {"no": 20, "jibun": "청담동 98-3,10-12", "owner": "디올코리아 유한회사", "owner_type": "corp", "mortgage": "-", "land_pyeong": "291.10평", "floor_pyeong": "1,333.59평", "note": "-", "lat": 37.52477924604699, "lon": 127.04649725816256}, {"no": 21, "jibun": "청담동 98-8", "owner": "주식회사하나자산신탁", "owner_type": "corp", "mortgage": "351억원", "land_pyeong": "202.31평", "floor_pyeong": "1,202.19평", "note": "-", "lat": 37.5244829350939, "lon": 127.04679329620858}, {"no": 22, "jibun": "청담동 98-13", "owner": "이내건", "owner_type": "individual", "mortgage": "30억원", "land_pyeong": "131.92평", "floor_pyeong": "587.21평", "note": "-", "lat": 37.52465414524805, "lon": 127.04678094337288}, {"no": 23, "jibun": "청담동 99", "owner": "주식회사지현통상", "owner_type": "corp", "mortgage": "72억원", "land_pyeong": "151.16평", "floor_pyeong": "348.03평", "note": "-", "lat": 37.52628935454641, "lon": 127.04541296697344}, {"no": 24, "jibun": "청담동 99-15", "owner": "구찌코리아", "owner_type": "corp", "mortgage": "-", "land_pyeong": "242.48평", "floor_pyeong": "991.51평", "note": "-", "lat": 37.52506776001248, "lon": 127.04651814602175}, {"no": 25, "jibun": "청담동 99-16", "owner": "㈜ 신세계백화점", "owner_type": "corp", "mortgage": "-", "land_pyeong": "194.14평", "floor_pyeong": "604.25평", "note": "-", "lat": 37.52522952216624, "lon": 127.04639267759931}, {"no": 26, "jibun": "청담동 99-17", "owner": "김동일", "owner_type": "individual", "mortgage": "22억원", "land_pyeong": "169.40평", "floor_pyeong": "305.26평", "note": "-", "lat": 37.52543669869164, "lon": 127.04635747145716}, {"no": 27, "jibun": "청담동 99-19", "owner": "이명희", "owner_type": "individual", "mortgage": "-", "land_pyeong": "141.69평", "floor_pyeong": "521.16평", "note": "-", "lat": 37.5257961888685, "lon": 127.04608367963264}, {"no": 28, "jibun": "청담동 99-20", "owner": "한덕규", "owner_type": "individual", "mortgage": "-", "land_pyeong": "140.21평", "floor_pyeong": "725.98평", "note": "310억원 (2020.11)", "lat": 37.5258948136149, "lon": 127.04594727439869}, {"no": 29, "jibun": "청담동 99-21", "owner": "주식회사바인플러스", "owner_type": "corp", "mortgage": "130.6억원", "land_pyeong": "141.48평", "floor_pyeong": "548.65평", "note": "-", "lat": 37.52596635464777, "lon": 127.04579971569336}, {"no": 30, "jibun": "청담동 99-22", "owner": "이성철", "owner_type": "individual", "mortgage": "121.4억원", "land_pyeong": "145.20평", "floor_pyeong": "449.94평", "note": "-", "lat": 37.52612833365831, "lon": 127.04573082957982}, {"no": 31, "jibun": "청담동 99-23", "owner": "최지은", "owner_type": "individual", "mortgage": "194억원", "land_pyeong": "147.56평", "floor_pyeong": "689.78평", "note": "-", "lat": 37.52621790109833, "lon": 127.04558316086016}, {"no": 32, "jibun": "청담동 100-2", "owner": "박영자", "owner_type": "individual", "mortgage": "101.3억원", "land_pyeong": "141.21평", "floor_pyeong": "492.13평", "note": "-", "lat": 37.52689442420541, "lon": 127.0457148665269}, {"no": 33, "jibun": "청담동 100-3", "owner": "이형걸", "owner_type": "individual", "mortgage": "128.6억원", "land_pyeong": "138.33평", "floor_pyeong": "327.27평", "note": "-", "lat": 37.52676788912991, "lon": 127.04562509438216}, {"no": 34, "jibun": "청담동 100-4", "owner": "이유덕, 김성혜", "owner_type": "multi", "mortgage": "201.7억원", "land_pyeong": "218.53평", "floor_pyeong": "708.24평", "note": "-", "lat": 37.52672412816093, "lon": 127.04596488269874}, {"no": 35, "jibun": "청담동 100-16", "owner": "박정식", "owner_type": "individual", "mortgage": "14억원", "land_pyeong": "117.40평", "floor_pyeong": "273.64평", "note": "-", "lat": 37.52667091805704, "lon": 127.04619155363294}, {"no": 36, "jibun": "청담동 100-17", "owner": "이민재, 하상훈, 하종훈, 하지운", "owner_type": "multi", "mortgage": "-", "land_pyeong": "169.10평", "floor_pyeong": "1,092.95평", "note": "집합건물(9호) 사무실:23억원", "lat": 37.52653536999307, "lon": 127.04610183555558}, {"no": 37, "jibun": "청담동 100-19", "owner": "프라다코리아", "owner_type": "corp", "mortgage": "-", "land_pyeong": "184.37평", "floor_pyeong": "-", "note": "필지", "lat": 37.52637404297704, "lon": 127.04634047795383}, {"no": 38, "jibun": "청담동 100-32,33", "owner": "주식회사지엔지매니지먼트", "owner_type": "corp", "mortgage": "564억원", "land_pyeong": "214.65평", "floor_pyeong": "853.16평", "note": "-", "lat": 37.52624850812813, "lon": 127.04651099853852}, {"no": 39, "jibun": "청담동 118", "owner": "김종훈", "owner_type": "individual", "mortgage": "85억원", "land_pyeong": "91.42평", "floor_pyeong": "234.92평", "note": "-", "lat": 37.52605970585431, "lon": 127.04663663207732}, {"no": 40, "jibun": "청담동 118-1", "owner": "주식회사에이스침대", "owner_type": "corp", "mortgage": "-", "land_pyeong": "117.85평", "floor_pyeong": "472.05평", "note": "70억/3.9억", "lat": 37.52595189323688, "lon": 127.04672782304289}, {"no": 41, "jibun": "청담동 118-7", "owner": "이일규", "owner_type": "individual", "mortgage": "262억원", "land_pyeong": "199.01평", "floor_pyeong": "1,154.06평", "note": "-", "lat": 37.525817344464585, "lon": 127.04689839653106}, {"no": 42, "jibun": "청담동 118-9", "owner": "주식회사사우스케이프", "owner_type": "corp", "mortgage": "-", "land_pyeong": "85.49평", "floor_pyeong": "162.04평", "note": "-", "lat": 37.5257550757968, "lon": 127.04711380153655}, {"no": 43, "jibun": "청담동 118-15", "owner": "-", "owner_type": "unknown", "mortgage": "-", "land_pyeong": "144.75평", "floor_pyeong": "708.24평", "note": "집합건물(9호)", "lat": 37.525493341576095, "lon": 127.04702484585458}, {"no": 44, "jibun": "청담동 118-16", "owner": "주식회사 한솥", "owner_type": "corp", "mortgage": "-", "land_pyeong": "144.75평", "floor_pyeong": "708.24평", "note": "-", "lat": 37.52548415459979, "lon": 127.04697963243288}, {"no": 45, "jibun": "청담동 119", "owner": "㈜ 애나문", "owner_type": "corp", "mortgage": "255억원", "land_pyeong": "127.05평", "floor_pyeong": "414.28평", "note": "-", "lat": 37.52486353552573, "lon": 127.04732289979373}, {"no": 46, "jibun": "청담동 119-1,2", "owner": "조수영, 김서지", "owner_type": "multi", "mortgage": "516억원", "land_pyeong": "216.92평", "floor_pyeong": "898.74평", "note": "매각 희망가 1,700억원", "lat": 37.52468365893192, "lon": 127.04742584077002}, {"no": 47, "jibun": "청담동 119-5", "owner": "주식회사에이브스토리", "owner_type": "corp", "mortgage": "166억원", "land_pyeong": "76.20평", "floor_pyeong": "254.28평", "note": "-", "lat": 37.5249275396195, "lon": 127.04756017338998}, {"no": 48, "jibun": "청담동 141-12", "owner": "주식회사케이디코퍼레이션", "owner_type": "corp", "mortgage": "272억원", "land_pyeong": "143.96평", "floor_pyeong": "654.27평", "note": "-", "lat": 37.52687504749483, "lon": 127.04536414301376}, {"no": 49, "jibun": "청담동 141-13", "owner": "㈜ 일신방직", "owner_type": "corp", "mortgage": "-", "land_pyeong": "209.78평", "floor_pyeong": "910.19평", "note": "-", "lat": 37.52694628268231, "lon": 127.0451373614308}, {"no": 50, "jibun": "청담동 141-14", "owner": "조현규, 이주화, 이주윤", "owner_type": "multi", "mortgage": "47.8억원", "land_pyeong": "179.08평", "floor_pyeong": "784.46평", "note": "-", "lat": 37.52703567493549, "lon": 127.04494442154105}, {"no": 51, "jibun": "청담동 141-15", "owner": "주식회사 페라가모 코리아", "owner_type": "corp", "mortgage": "-", "land_pyeong": "197.17평", "floor_pyeong": "638.48평", "note": "-", "lat": 37.52708857720516, "lon": 127.0446385281066}, {"no": 52, "jibun": "청담동 141-16", "owner": "샤넬유한회사", "owner_type": "corp", "mortgage": "-", "land_pyeong": "247.35평", "floor_pyeong": "1,022.20평", "note": "-", "lat": 37.527159810987925, "lon": 127.04441174519948}, {"no": 53, "jibun": "청담동 141-18", "owner": "주식회사강숙희레디스웨어", "owner_type": "corp", "mortgage": "20억원", "land_pyeong": "235.50평", "floor_pyeong": "1,242.38평", "note": "-", "lat": 37.52720348008351, "lon": 127.04404931957232}];
+
+let filt="all",sel=null;
+const markers={};
+const isMobile=()=>window.innerWidth<=768;
+
+const map=L.map("map",{zoomControl:true,scrollWheelZoom:true,tap:true}).setView([37.52631627223496,127.04498742558444],17);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  attribution:'© OpenStreetMap',maxZoom:19
+}).addTo(map);
+
+function vis(p){return filt==="all"||p.owner_type===filt}
+
+function makeIcon(p,selected){
+  const sm=p.no>=10;
+  return L.divIcon({
+    className:"",
+    html:`<div style="width:${sm?22:24}px;height:${sm?22:24}px;border-radius:50%;background:${C[p.owner_type]};display:flex;align-items:center;justify-content:center;font-size:${sm?9:10}px;font-weight:700;color:#fff;border:2.5px solid rgba(255,255,255,.95);box-shadow:${selected?"0 0 0 3px #fff,0 3px 10px rgba(0,0,0,.5)":"0 1px 5px rgba(0,0,0,.45)"};transition:transform .12s">${p.no}</div>`,
+    iconSize:[sm?22:24,sm?22:24],iconAnchor:[sm?11:12,sm?11:12]
+  });
+}
+
+function renderMarkers(){
+  PINS.forEach(p=>{
+    if(markers[p.no]){
+      markers[p.no].setIcon(makeIcon(p,p.no===sel));
+      markers[p.no].setOpacity(vis(p)?1:0.2);
+    }
+  });
+}
+
+function detailHTML(p){
+  const bc=BG[p.owner_type]||"bu",tl=TL[p.owner_type]||"-";
+  return `<div class="ph">
+    <div class="pno" style="background:${C[p.owner_type]}">No.${p.no}</div>
+    <div class="pj">${p.jibun}</div><div class="po">${p.owner}</div></div>
+    <div class="ps"><div class="pst">소유 정보</div>
+      <div class="pr"><span class="pl2">소유유형</span><span class="bg ${bc}">${tl}</span></div>
+      <div class="pr"><span class="pl2">근저당총액</span><span class="pv ${p.mortgage!=="-"?"hi":""}">${p.mortgage}</span></div></div>
+    <div class="ps"><div class="pst">면적 정보</div>
+      <div class="pr"><span class="pl2">토지면적</span><span class="pv">${p.land_pyeong}</span></div>
+      <div class="pr"><span class="pl2">연면적</span><span class="pv">${p.floor_pyeong}</span></div></div>
+    ${p.note!=="-"?`<div class="ps"><div class="pst">비고</div><div style="font-size:11px;color:#555;line-height:1.7;padding:0 15px 10px">${p.note}</div></div>`:""}`;
+}
+
+function renderList(){
+  const shown=PINS.filter(vis);
+  document.getElementById("lc").textContent=shown.length+"개";
+  document.getElementById("listToggle").textContent=`☰ 목록 ${shown.length}개`;
+  const s=document.getElementById("ls");s.innerHTML="";
+  shown.forEach(p=>{
+    const d=document.createElement("div");
+    d.className="li"+(p.no===sel?" on":"");
+    d.id="L"+p.no;
+    d.innerHTML=`<div class="lpin" style="background:${C[p.owner_type]}">${p.no}</div>
+      <div class="linfo"><div class="lj">${p.jibun}</div><div class="lo">${p.owner}</div></div>
+      <div class="lm">${p.mortgage!=="-"?p.mortgage:""}</div>`;
+    d.onclick=()=>pick(p.no,true);
+    s.appendChild(d);
+  });
+}
+
+function pick(no,panTo){
+  sel=no;const p=PINS.find(x=>x.no===no);if(!p)return;
+
+  // 데스크탑 상세
+  document.getElementById("pe").style.display="none";
+  const pd=document.getElementById("pd");pd.classList.add("on");
+  pd.innerHTML=detailHTML(p);
+
+  renderMarkers();renderList();
+  if(panTo&&markers[no])map.panTo([p.lat,p.lon]);
+
+  // 모바일: 바텀시트로 상세 표시
+  if(isMobile()){
+    document.getElementById("bsContent").innerHTML=detailHTML(p);
+    openSheet('detail');
+  }
+
+  const li=document.getElementById("L"+no);
+  if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+
+// 바텀시트
+function openSheet(type){
+  const bs=document.getElementById("bottomSheet");
+  const bc=document.getElementById("bsContent");
+  if(type==='list'){
+    const shown=PINS.filter(vis);
+    bc.innerHTML="";
+    shown.forEach(p=>{
+      const d=document.createElement("div");
+      d.className="li"+(p.no===sel?" on":"");
+      d.style.cssText="padding:8px 14px;border-bottom:.5px solid #f5f5f5;cursor:pointer;display:flex;gap:8px;align-items:center";
+      d.innerHTML=`<div class="lpin" style="background:${C[p.owner_type]};width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;flex-shrink:0">${p.no}</div>
+        <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.jibun}</div>
+        <div style="font-size:10.5px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.owner}</div></div>
+        <div style="font-size:10.5px;color:#B41200;font-weight:600;flex-shrink:0">${p.mortgage!=="-"?p.mortgage:""}</div>`;
+      d.onclick=()=>{pick(p.no,true);closeSheet();};
+      bc.appendChild(d);
+    });
+  }
+  bs.classList.add("open");
+}
+function closeSheet(){document.getElementById("bottomSheet").classList.remove("open");}
+
+function setF(t){
+  filt=t;sel=null;
+  document.querySelectorAll(".fb").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.getElementById("pe").style.display="flex";
+  document.getElementById("pd").classList.remove("on");
+  renderMarkers();renderList();
+}
+
+PINS.forEach(p=>{
+  const m=L.marker([p.lat,p.lon],{icon:makeIcon(p,false)}).addTo(map);
+  m.on("click",()=>pick(p.no,false));
+  markers[p.no]=m;
+});
+
+renderList();
+
+// 지도 클릭시 바텀시트 닫기
+map.on("click",()=>closeSheet());
+</script>
+</body>
+</html>
